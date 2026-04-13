@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data>
+        <!-- Extend Product Template Form View with Warehouse Fields -->
+        <record id="product_template_warehouse_form" model="ir.ui.view">
+            <field name="name">product.template.warehouse.form</field>
+            <field name="model">product.template</field>
+            <field name="inherit_id" ref="product.product_template_only_form_view"/>
+            <field name="arch" type="xml">
+                <xpath expr="//group[@name='group_general']" position="inside">
+                    <field name="part_number" required="1"/>
+                    <field name="brand"/>
+                    <field name="cost_price_warehouse"/>
+                </xpath>
+            </field>
+        </record>
+
+        <!-- Extend Product Template Tree/List View -->
+        <record id="product_template_warehouse_tree" model="ir.ui.view">
+            <field name="name">product.template.warehouse.tree</field>
+            <field name="model">product.template</field>
+            <field name="inherit_id" ref="product.product_template_tree_view"/>
+            <field name="arch" type="xml">
+                <xpath expr="//field[@name='name']" position="after">
+                    <field name="part_number"/>
+                    <field name="brand" optional="show"/>
+                </xpath>
+            </field>
+        </record>
+
+        <!-- Extend Product Template Search View -->
+        <record id="product_template_warehouse_search" model="ir.ui.view">
+            <field name="name">product.template.warehouse.search</field>
+            <field name="model">product.template</field>
+            <field name="inherit_id" ref="product.product_template_search_view"/>
+            <field name="arch" type="xml">
+                <xpath expr="//field[@name='name']" position="after">
+                    <field name="part_number" string="Part Number"/>
+                    <field name="brand" string="Brand"/>
+                </xpath>
+            </field>
+        </record>
+    </data>
+</odoo>

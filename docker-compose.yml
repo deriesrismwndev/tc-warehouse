@@ -1,0 +1,161 @@
+version: '3.8'
+
+services:
+  # ============================================
+  # PostgreSQL - Warehouse Database (NestJS)
+  # ============================================
+  postgres_warehouse:
+    image: postgres:16-alpine
+    container_name: tc_warehouse_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${WAREHOUSE_DB_NAME}
+      POSTGRES_USER: ${WAREHOUSE_DB_USER}
+      POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${WAREHOUSE_DB_USER} -d ${WAREHOUSE_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tc_network
+
+  # ============================================
+  # PostgreSQL - Odoo Database
+  # ============================================
+  postgres_odoo:
+    image: postgres:16-alpine
+    container_name: tc_odoo_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${ODOO_DB_USER}
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_odoo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ODOO_DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tc_network
+
+  # ============================================
+  # Redis - Session & Cache Store
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: tc_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tc_network
+
+  # ============================================
+  # Odoo 17 - Inventory System (Source of Truth)
+  # ============================================
+  odoo:
+    image: odoo:17
+    container_name: tc_odoo
+    restart: unless-stopped
+    depends_on:
+      postgres_odoo:
+        condition: service_healthy
+    environment:
+      - HOST=${ODOO_DB_HOST}
+      - PORT=5432
+      - USER=${ODOO_DB_USER}
+      - PASSWORD=${ODOO_DB_PASSWORD}
+    ports:
+      - "8069:8069"
+    volumes:
+      - odoo_data:/var/lib/odoo
+      - ./odoo-addon:/mnt/extra-addons
+    networks:
+      - tc_network
+
+  # ============================================
+  # NestJS Backend - Warehouse System API
+  # ============================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tc_backend
+    restart: unless-stopped
+    depends_on:
+      postgres_warehouse:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=${NODE_ENV}
+      - PORT=${BACKEND_PORT}
+      - DB_HOST=${WAREHOUSE_DB_HOST}
+      - DB_PORT=${WAREHOUSE_DB_PORT}
+      - DB_NAME=${WAREHOUSE_DB_NAME}
+      - DB_USER=${WAREHOUSE_DB_USER}
+      - DB_PASSWORD=${WAREHOUSE_DB_PASSWORD}
+      - ODOO_HOST=${ODOO_HOST}
+      - ODOO_DB_NAME=${ODOO_DB_NAME}
+      - ODOO_ADMIN_LOGIN=${ODOO_ADMIN_LOGIN}
+      - ODOO_ADMIN_PASSWORD=${ODOO_ADMIN_PASSWORD}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_KEY=${API_KEY}
+    ports:
+      - "${BACKEND_PORT}:${BACKEND_PORT}"
+    networks:
+      - tc_network
+
+  # ============================================
+  # Next.js Frontend - Warehouse Dashboard
+  # ============================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_API_KEY: ${NEXT_PUBLIC_API_KEY}
+    container_name: tc_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      - NEXT_PUBLIC_API_KEY=${NEXT_PUBLIC_API_KEY}
+    ports:
+      - "${FRONTEND_PORT}:3000"
+    networks:
+      - tc_network
+
+volumes:
+  pgdata:
+    driver: local
+  pgdata_odoo:
+    driver: local
+  redis_data:
+    driver: local
+  odoo_data:
+    driver: local
+
+networks:
+  tc_network:
+    driver: bridge
