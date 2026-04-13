@@ -4,24 +4,13 @@
 
 ## 🏗 Architecture
 
-```
-┌──────────────┐     REST API     ┌──────────────┐    XML-RPC     ┌──────────────┐
-│   Next.js    │ ───────────────▶ │   NestJS     │ ────────────▶  │   Odoo 17    │
-│   Frontend   │     :3000→:4000  │   Backend    │    :4000→:8069 │  Inventory   │
-│   :3000      │                  │   :4000      │                │   :8069      │
-└──────────────┘                  └──────┬───────┘                └──────┬───────┘
-                                        │                               │
-                                  ┌─────▼──────┐                 ┌─────▼──────┐
-                                  │ PostgreSQL  │                 │ PostgreSQL  │
-                                  │ Warehouse   │                 │ Odoo DB     │
-                                  │   :5432     │                 │   :5433     │
-                                  └─────────────┘                 └────────────┘
-                                        │
-                                  ┌─────▼──────┐
-                                  │   Redis     │
-                                  │   :6379     │
-                                  └─────────────┘
-```
+- **Frontend (UI)**: Next.js Dashboard running on port `3000`. Communicates with backend via REST API.
+- **Backend (API)**: NestJS Application running on port `4000`. Acts as the integration layer.
+- **ERP (Source of Truth)**: Odoo 17 Inventory running on port `8069`. Communicates with NestJS via XML-RPC.
+- **Databases**:
+  - `PostgreSQL Warehouse`: Primary database for NestJS (port `5432`).
+  - `PostgreSQL Odoo`: Primary database for Odoo (port `5433`).
+  - `Redis Cache`: Session and authentication caching layer (port `6379`).
 
 ## 📋 Tech Stack
 
